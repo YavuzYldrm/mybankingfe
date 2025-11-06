@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { isAxiosError } from 'axios'
 import { useRoute } from 'vue-router'
 import AppShell from '@/components/layouts/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -103,8 +104,14 @@ async function handleOperation(type: 'deposit' | 'withdraw', accountId: string) 
     await accountsStore.loadAccounts(accountScope.value)
     amountInputs[accountId] = ''
   } catch (err) {
-    operationError.value =
-      err instanceof Error ? err.message : 'We could not complete the operation.'
+    if (isAxiosError(err) && err.response?.data && typeof err.response.data === 'object') {
+      const message = (err.response.data as { message?: string }).message
+      operationError.value = message ?? 'We could not complete the operation.'
+    } else if (err instanceof Error) {
+      operationError.value = err.message
+    } else {
+      operationError.value = 'We could not complete the operation.'
+    }
   } finally {
     processing[accountId] = false
   }

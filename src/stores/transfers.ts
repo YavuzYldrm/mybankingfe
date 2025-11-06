@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { isAxiosError } from 'axios'
 import { executeTransfer, type TransferRequest, type TransferResponse } from '@/services/transfers'
 import { useAccountsStore } from '@/stores/accounts'
 
@@ -27,8 +28,14 @@ export const useTransferStore = defineStore('transfers', () => {
       lastTransfer.value = await executeTransfer(payload)
       await accountsStore.loadAccounts('personal')
     } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'We could not complete the transfer. Please try again.'
+      if (isAxiosError(err) && err.response?.data && typeof err.response.data === 'object') {
+        const message = (err.response.data as { message?: string }).message
+        error.value = message ?? 'We could not complete the transfer. Please try again.'
+      } else if (err instanceof Error) {
+        error.value = err.message
+      } else {
+        error.value = 'We could not complete the transfer. Please try again.'
+      }
       lastTransfer.value = null
     } finally {
       isSubmitting.value = false
